@@ -25,6 +25,7 @@ git ls-remote origin refs/heads/main refs/tags/stage2-v1.0 'refs/tags/stage2-v1.
 | 文件 | 内容 |
 |---|---|
 | [`report-stage2.md`](report-stage2.md) | 阶段二一页汇报单：硬指标、完成内容、8 分钟演示清单、问题与下周期计划 |
+| [`汇报表-阶段二.xlsx`](汇报表-阶段二.xlsx) | 按 `汇报表.xlsx` 模板填写的双周汇报表；含硬指标、演示清单、问题、下周期计划和学习笔记 |
 | [`demo-script-stage2.md`](demo-script-stage2.md) | 8 分钟现场演示脚本：上传 → 引用问答 → 拒答 → Workflow → 校验 → 人工确认 → 导出，含兜底话术 |
 | [`learning-notes-stage2.md`](learning-notes-stage2.md) | W3–W4 学习笔记：人工确认状态机、驳回重生成踩坑、检索阈值待验证问题 |
 
