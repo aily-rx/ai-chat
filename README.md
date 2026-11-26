@@ -119,6 +119,7 @@ ai-chat/
 ├─ scripts/                           # Dify 导入、S6 评测、S9 回归脚本
 ├─ prompts/                          # 3 个 Prompt 样例
 ├─ docs/                             # 接口、测试、Dify、PR、演示文档
+├─ doc/                              # 今日交付材料（汇报单、演示脚本、学习笔记、tag 说明）
 ├─ notes/                            # 学习笔记
 ├─ logs/                             # 本地回归/运行日志（已 gitignore）
 ├─ .env.example                      # 后端环境变量样例
@@ -589,7 +590,7 @@ git log --all -p | grep -E 'sk-[A-Za-z0-9]{20,}' | head
 
 阶段二 S9 后增量（2026-11-26，FR-13）：Workflow 视图新增 `citations`，从知识检索节点输出解析并复用 RAG 引用映射（去重、按分数排序、摘录最多 500 字、`page=null`）；Markdown/DOCX 导出新增引用列表与确认记录（动作/时间/traceId），保留正文和格式/术语校验摘要。后端全量测试 104/104 通过，真实 Workflow E2E 17 步通过，证据见 `logs/regression/20261126-fr13/`。
 
-阶段二 W4 最终评测与材料（2026-11-26）：经真实 RAG 链路顺序执行 15 题 × A/B，A/B 均 10/10 命中、5/5 正确拒答、非拒答引用完整 10/10、SSE 协议完整 15/15，HTTP 200 30/30、错误 0；平均首字/总耗时 A 2093/2356 ms、B 1618/1896 ms。证据见未跟踪目录 `logs/regression/20261126-w4/live-eval/`，记录并入 `docs/stage2-eval-report.md` 第 7 节。W4 材料已生成：`docs/report-stage2.md`、`docs/learning-notes-stage2.md`、`docs/demo-script-stage2.md`；UI 主链路（RAG 引用、Workflow 修改通过、实际下载、两次驳回）已用 headless Chrome 彩排通过；阶段二 PR/评审偏差如实记录在 `docs/pr-log.md`。
+阶段二 W4 最终评测与材料（2026-11-26）：经真实 RAG 链路顺序执行 15 题 × A/B，A/B 均 10/10 命中、5/5 正确拒答、非拒答引用完整 10/10、SSE 协议完整 15/15，HTTP 200 30/30、错误 0；平均首字/总耗时 A 2093/2356 ms、B 1618/1896 ms。证据见未跟踪目录 `logs/regression/20261126-w4/live-eval/`，记录并入 `docs/stage2-eval-report.md` 第 7 节。W4 材料已生成：`docs/report-stage2.md`、`docs/learning-notes-stage2.md`、`docs/demo-script-stage2.md`，提交版汇总在 `doc/`；UI 主链路（RAG 引用、Workflow 修改通过、实际下载、两次驳回）已用 headless Chrome 彩排通过；阶段二 PR/评审偏差如实记录在 `docs/pr-log.md`。
 
 阶段二截至当前尚未完成：
 
@@ -631,6 +632,7 @@ feat(chat): 增加 SSE 流式对话接口
 
 ## 十二、文档索引
 
+- [阶段二今日交付材料目录（doc/）](doc/README.md)
 - [接口文档（阶段一 + 阶段二）](docs/api.md)
 - [前端原型设计](docs/frontend-prototype.md)
 - [联调与性能测试记录](docs/streaming-test.md)
