@@ -119,7 +119,7 @@ ai-chat/
 ├─ scripts/                           # Dify 导入、S6 评测、S9 回归脚本
 ├─ prompts/                          # 3 个 Prompt 样例
 ├─ docs/                             # 接口、测试、Dify、PR、演示文档
-├─ doc/                              # 今日交付材料（汇报单、演示脚本、学习笔记、tag 说明）
+├─ doc/                              # 阶段二 tag 文档与提交版交付材料
 ├─ notes/                            # 学习笔记
 ├─ logs/                             # 本地回归/运行日志（已 gitignore）
 ├─ .env.example                      # 后端环境变量样例
@@ -632,7 +632,7 @@ feat(chat): 增加 SSE 流式对话接口
 
 ## 十二、文档索引
 
-- [阶段二今日交付材料目录（doc/）](doc/README.md)
+- [阶段二仓库 tag 文档（stage2-v1.0）](doc/README.md)
 - [接口文档（阶段一 + 阶段二）](docs/api.md)
 - [前端原型设计](docs/frontend-prototype.md)
 - [联调与性能测试记录](docs/streaming-test.md)
