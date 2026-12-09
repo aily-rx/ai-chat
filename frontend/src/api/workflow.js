@@ -1,4 +1,5 @@
 import { API_BASE, USE_MOCK } from './config'
+import { authHeaders, notifyIfUnauthorized } from './auth'
 import { parseSseBlock } from '../utils/sse'
 
 async function readPayload(response) {
@@ -28,10 +29,10 @@ export async function streamWorkflow({ input, draft, signal, onEvent }) {
   try {
     response = await fetch(`${API_BASE}/workflow/run/stream`, {
       method: 'POST',
-      headers: {
+      headers: authHeaders({
         'Content-Type': 'application/json',
         Accept: 'text/event-stream, application/json',
-      },
+      }),
       body: JSON.stringify({ input, draft: draft || '' }),
       signal,
     })
@@ -46,6 +47,7 @@ export async function streamWorkflow({ input, draft, signal, onEvent }) {
   }
 
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     throw await readError(response)
   }
   if (!(response.headers.get('content-type') || '').includes('text/event-stream')) {
@@ -98,8 +100,11 @@ export async function streamWorkflow({ input, draft, signal, onEvent }) {
 }
 
 export async function getWorkflowRun(runId) {
-  const response = await fetch(`${API_BASE}/workflow/${encodeURIComponent(runId)}`)
+  const response = await fetch(`${API_BASE}/workflow/${encodeURIComponent(runId)}`, {
+    headers: authHeaders({ Accept: 'application/json' }),
+  })
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     throw await readError(response)
   }
   const payload = await readPayload(response)
@@ -115,10 +120,11 @@ export async function getWorkflowRun(runId) {
 export async function confirmWorkflow(runId, action, content) {
   const response = await fetch(`${API_BASE}/workflow/${encodeURIComponent(runId)}/confirm`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ action, content: content || '' }),
   })
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     throw await readError(response)
   }
   const payload = await readPayload(response)
@@ -134,8 +140,10 @@ export async function confirmWorkflow(runId, action, content) {
 export async function downloadWorkflowExport(runId, format) {
   const response = await fetch(
     `${API_BASE}/workflow/${encodeURIComponent(runId)}/export?format=${encodeURIComponent(format)}`,
+    { headers: authHeaders({ Accept: '*/*' }) },
   )
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     throw await readError(response)
   }
   const contentType = response.headers.get('content-type') || ''

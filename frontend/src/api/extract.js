@@ -1,4 +1,5 @@
 import { API_BASE, USE_MOCK } from './config'
+import { authHeaders, notifyIfUnauthorized } from './auth'
 import { mockExtract } from '../mock/mockExtract'
 
 export async function extractFields(text) {
@@ -8,7 +9,7 @@ export async function extractFields(text) {
 
   const response = await fetch(`${API_BASE}/extract`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ text }),
   })
 
@@ -20,6 +21,7 @@ export async function extractFields(text) {
   }
 
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     const error = new Error(payload?.message || `请求失败（HTTP ${response.status}）`)
     error.code = payload?.code ?? response.status
     error.traceId = payload?.traceId
