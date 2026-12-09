@@ -18,7 +18,7 @@ public class AuthWebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(jwtAuthInterceptor)
-                .addPathPatterns("/api/workflow/**", "/api/tasks/**")
-                .excludePathPatterns("/api/auth/**");
+                .addPathPatterns("/api/**")
+                .excludePathPatterns("/api/auth/**", "/api/health");
     }
 }
