@@ -6,7 +6,7 @@
 |---|---|
 | 版本 tag | `stage3-v1.0`（annotated tag；W5–W6 登录 / 持久化 / 历史 / 异常增量与阶段三材料） |
 | Tag 指向 | 阶段三材料提交；创建后可用 `git rev-parse stage3-v1.0` 核对 |
-| 远程分支 | `main` 与 tag 的推送状态以远程核对结果为准；未创建 GitHub Release |
+| 远程分支 | 2026-12-09 本机无法连接 GitHub（代理 `127.0.0.1:7890` 未启动，直连被重置），`main` 与 `stage3-v1.0` 暂未推送；恢复网络后执行 `git push origin main stage3-v1.0` 并用下方命令核对。未创建 GitHub Release |
 | 材料关系 | tag 包含 `docs/` 原始材料与 `doc/` 提交副本；本目录是面向提交的副本汇总，不移动 tag |
 | 上一版本 | `stage2-v1.0`（annotated tag，已推送 `origin`，指向阶段二实现提交 `d161bd8`） |
 
