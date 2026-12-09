@@ -1,0 +1,6 @@
+UI smoke test 2026-12-09
+login_redirect_to_app=true
+history_list_loaded=true
+history_detail_loaded=true
+visible_trace_id=a3534caa
+screenshot=history-detail.png

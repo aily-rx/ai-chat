@@ -1448,6 +1448,13 @@ code,
   font-size: 12.5px;
 }
 
+.workflow-error__trace {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
 .workflow-retry-notice {
   border: 1px solid #fde68a;
   border-radius: var(--radius-md);

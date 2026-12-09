@@ -22,6 +22,7 @@ export function useWorkflow() {
   const confirmation = ref(null)
   const history = ref([])
   const error = ref('')
+  const errorTraceId = ref('')
   const isStreaming = ref(false)
   const isBusy = ref(false)
 
@@ -46,6 +47,7 @@ export function useWorkflow() {
     confirmation.value = null
     history.value = []
     error.value = ''
+    errorTraceId.value = ''
     isBusy.value = false
   }
 
@@ -97,7 +99,7 @@ export function useWorkflow() {
           }
           if (event.event === 'error') {
             terminal = true
-            fail(event.data?.message || '工作流执行失败')
+            fail(event.data?.message || '工作流执行失败', event.data?.traceId || '')
           }
         },
       })
@@ -106,7 +108,7 @@ export function useWorkflow() {
       }
     } catch (caught) {
       if (caught?.name !== 'AbortError') {
-        fail(caught.message || '工作流执行失败')
+        fail(caught.message || '工作流执行失败', caught.traceId || '')
       }
     } finally {
       isStreaming.value = false
@@ -125,6 +127,7 @@ export function useWorkflow() {
       applyView(view)
     } catch (caught) {
       error.value = caught.message || '查询运行状态失败'
+      errorTraceId.value = caught.traceId || ''
     }
   }
 
@@ -154,6 +157,7 @@ export function useWorkflow() {
       }
     } catch (caught) {
       error.value = caught.message || '确认失败'
+      errorTraceId.value = caught.traceId || ''
       if (caught.code === 5005) {
         await refresh()
       }
@@ -180,6 +184,7 @@ export function useWorkflow() {
       URL.revokeObjectURL(href)
     } catch (caught) {
       error.value = caught.message || '导出失败'
+      errorTraceId.value = caught.traceId || ''
     } finally {
       isBusy.value = false
     }
@@ -252,6 +257,7 @@ export function useWorkflow() {
         }
       } catch (caught) {
         error.value = caught.message || '查询运行状态失败'
+        errorTraceId.value = caught.traceId || ''
       }
     }, 5000)
   }
@@ -263,9 +269,10 @@ export function useWorkflow() {
     }
   }
 
-  function fail(message) {
+  function fail(message, trace) {
     status.value = 'FAILED'
     error.value = message
+    errorTraceId.value = trace || ''
     stopPolling()
   }
 
@@ -302,6 +309,7 @@ export function useWorkflow() {
     confirmation,
     history,
     error,
+    errorTraceId,
     isStreaming,
     isBusy,
     canConfirm,
