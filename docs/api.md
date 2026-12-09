@@ -1,15 +1,15 @@
-# 接口文档（阶段一 + 阶段二）
+# 接口文档（阶段一 + 阶段二 + W6）
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v2.1（2026-11-26） |
-| 适用范围 | 阶段一 W1–W2；阶段二 S1–S9 及 S10 前增量（FR-10、FR-13） |
+| 文档版本 | v3.0（2026-12-09） |
+| 适用范围 | 阶段一 W1–W2；阶段二 S1–S9 及 S10 前增量（FR-10、FR-13）；W6 登录鉴权与任务历史持久化 |
 | 后端地址 | `http://localhost:8080` |
 | 前端开发地址 | `http://localhost:5173` |
 | 协议 | HTTP + JSON；流式接口使用 SSE（`text/event-stream`） |
-| 主链路 | 阶段一 Vue3 → Spring Boot → DeepSeek API；阶段二 RAG/Workflow：Vue3 → Spring Boot → Dify → 知识库/Workflow |
+| 主链路 | 阶段一 Vue3 → Spring Boot → DeepSeek API；阶段二 RAG/Workflow：Vue3 → Spring Boot → Dify → 知识库/Workflow；W6 增加登录鉴权与 MySQL 任务历史 |
 
-> 本文档定义阶段一和阶段二后端对前端暴露的接口契约。Dify 控制台和 Dify Service API 是外部依赖，不在本文档展开。接口示例采用 Markdown + curl/SSE；本项目不引入 springdoc，也不维护单独的 OpenAPI YAML。登录鉴权、会话历史、消息持久化和私有 vLLM 不在当前范围。
+> 本文档定义阶段一、阶段二和 W6 后端对前端暴露的接口契约。Dify 控制台和 Dify Service API 是外部依赖，不在本文档展开。接口示例采用 Markdown + curl/SSE；本项目不引入 springdoc，也不维护单独的 OpenAPI YAML。登录鉴权与任务历史自 W6 起纳入；私有 vLLM 仍不在当前范围。
 
 ## 一、通用约定
 
@@ -18,6 +18,13 @@
 - 请求体统一使用 `Content-Type: application/json; charset=UTF-8`。
 - 前端默认通过 Vite 代理访问 `/api`；后端同时仅对 `http://localhost:5173` 和 `http://127.0.0.1:5173` 开放跨域，并暴露响应头 `X-Trace-Id`。生产环境应由网关配置来源白名单。
 - 真实 DeepSeek Key 只保存在后端 `.env`，前端不得持有，也不得出现在日志和响应中。
+
+### 1.1.1 登录与鉴权
+
+- 公开接口：`POST /api/auth/login`、`GET /api/health`；
+- 其余 `/api/**` 接口需要请求头 `Authorization: Bearer <JWT>`；
+- 未携带令牌、令牌非法或过期时返回 HTTP 401，业务码 `4002`；
+- 前端登录成功后保存令牌，并对所有业务请求统一附加请求头；令牌默认有效 480 分钟。
 
 ### 1.2 非流式响应格式
 
@@ -47,6 +54,8 @@
 |---|---|---|---|
 | `0` | 200 | 成功 | 正常展示 |
 | `4000` | 400 | 参数校验失败 | 提示用户修改输入 |
+| `4001` | 401 | 用户名或密码错误、账号被禁用 | 留在登录页并提示 |
+| `4002` | 401 | 未登录、令牌非法或过期 | 清除本地令牌并回到登录页 |
 | `5000` | 500 | 未处理的服务端异常 | 展示通用错误和 traceId |
 | `5001` | 200 | 模型调用失败、超时、网络异常或输出被截断 | 展示对应错误信息和 traceId |
 | `5002` | 200 | Dify 不可用、超时、知识库/RAG 应用未配置或引用不可用 | 展示可读提示和 traceId；SSE 中为终止事件 |
@@ -54,6 +63,7 @@
 | `5004` | SSE `error` | Workflow 执行失败 | 停止流程，展示错误和 traceId；不等 `done` |
 | `5005` | 200 | 确认动作非法、重复确认、已过期或运行记录不存在 | 刷新状态或重新发起；不要重复提交 |
 | `5006` | 200 | 未确认/已驳回/失败/过期/记录不存在，或导出格式不支持 | 不下载；按提示重新确认或发起 |
+| `5007` | 200 | 历史任务不存在或不属于当前用户 | 返回历史列表并提示记录不存在 |
 
 说明：
 
@@ -720,14 +730,118 @@ RUNNING
 
 ---
 
-## 六、测试用例清单
+## 六、W6 鉴权与任务历史接口
 
-### 6.1 健康检查
+### 6.1 登录
+
+| 项目 | 内容 |
+|---|---|
+| 路径 | `POST /api/auth/login` |
+| 鉴权 | 否 |
+| 请求体 | `username`、`password` |
+| 成功 | HTTP 200，`code=0`，`data.token` 为 JWT |
+| 失败 | HTTP 401，`code=4001` |
+
+```bash
+curl -s -X POST http://localhost:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"<本地密码>"}'
+```
+
+成功响应：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "token": "<JWT>",
+    "username": "admin",
+    "displayName": "管理员",
+    "role": "ADMIN"
+  },
+  "traceId": "a1b2c3d4"
+}
+```
+
+### 6.2 鉴权失败
+
+未携带或携带非法令牌访问业务接口：
+
+```json
+{
+  "code": 4002,
+  "message": "未登录或登录已过期",
+  "data": null,
+  "traceId": "a1b2c3d4"
+}
+```
+
+HTTP 状态为 401。后续所有业务接口示例默认省略 `Authorization` 头，实际调用必须携带。
+
+### 6.3 任务历史列表
+
+| 项目 | 内容 |
+|---|---|
+| 路径 | `GET /api/tasks?page=1&size=20` |
+| 鉴权 | 是 |
+| 分页 | `page` 从 1 开始；`size` 范围 1–100，默认 20 |
+| 排序 | `created_at` 倒序 |
+| 范围 | 仅当前登录用户 |
+
+```bash
+curl -s "http://localhost:8080/api/tasks?page=1&size=20" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "items": [
+      {
+        "runId": "14c0c9d9-1e6c-43e5-a6b9-f9ad6ce469a8",
+        "title": "关于开展冬季消防安全检查的通知",
+        "status": "SUCCEEDED",
+        "traceId": "a3534caa",
+        "createdAt": "2026-12-09T09:48:55",
+        "updatedAt": "2026-12-09T09:48:55"
+      }
+    ],
+    "total": 1,
+    "pages": 1,
+    "page": 1,
+    "size": 20
+  },
+  "traceId": "a1b2c3d4"
+}
+```
+
+### 6.4 任务历史详情
+
+| 项目 | 内容 |
+|---|---|
+| 路径 | `GET /api/tasks/{runId}` |
+| 鉴权 | 是 |
+| 成功 | HTTP 200，`code=0`，`data` 为持久化的 `WorkflowRunView` |
+| 不存在/越权 | HTTP 200，`code=5007` |
+
+```bash
+curl -s "http://localhost:8080/api/tasks/$RUN_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+说明：历史详情读取 MySQL，后端重启后仍可查询；人工确认与导出仍依赖进程内运行状态（见已知限制）。
+
+## 七、测试用例清单
+
+### 7.1 健康检查
 
 - [ ] 后端启动后 `GET /api/health` 返回 `code=0`。
 - [ ] 响应头包含 `X-Trace-Id`。
 
-### 6.2 流式对话
+### 7.2 流式对话
 
 - [ ] 正常问题：收到多条 `message`，最后收到 `done`。
 - [ ] 长回答：内容不截断，必须收到终止事件。
@@ -740,7 +854,7 @@ RUNNING
 - [ ] 用户中断请求后，后端停止读取上游并释放连接。
 - [ ] 连续 5 次测试记录首字耗时，最大值 ≤3 秒。
 
-### 6.3 结构化抽取
+### 7.3 结构化抽取
 
 - [ ] 正常公文返回五个固定字段。
 - [ ] 字段缺失时返回 `null`，字段名仍存在。
@@ -750,7 +864,7 @@ RUNNING
 - [ ] 重试仍失败返回 `code=5003`，不出现未处理 500。
 - [ ] 模型调用失败返回 `code=5001`。
 
-### 6.4 阶段二
+### 7.4 阶段二
 
 - [ ] 知识库上传合法文件返回 `INDEXING`，轮询后变 `READY` 并写 `chunkCount`；
 - [ ] 非法扩展名、空文件、超过 20MB 返回 HTTP 400 + `4000`；
@@ -764,19 +878,30 @@ RUNNING
 - [ ] 重新生成中、未确认、已驳回、不存在的 run 导出返回 `5006`；重新生成失败返回 `FAILED` + `errorCode=5004`；
 - [ ] 响应与日志不出现 `form_token`、Dify Key、真实模型 Key。
 
+### 7.5 W6 登录与历史
+
+- [ ] 正确账号登录返回 HTTP 200 + `code=0` + JWT；错误密码返回 401 + `4001`；
+- [ ] 未带令牌访问 `/api/tasks`、`/api/workflow/**` 返回 401 + `4002`；
+- [ ] 登录后发起 Workflow，SSE 结束后 `GET /api/tasks` 能查到同 runId 记录；
+- [ ] `GET /api/tasks/{runId}` 详情包含草稿、工具结果、节点、traceId 与确认记录；
+- [ ] 确认后历史记录状态同步为 `SUCCEEDED`；
+- [ ] 重启后端后历史列表和详情仍可查询；运行中的确认/导出仍依赖内存状态；
+- [ ] 用户 A 不能通过历史接口读取用户 B 的记录；越权/不存在返回 `5007`；
+- [ ] 响应与日志不出现 JWT、数据库口令或模型 Key。
+
 ---
 
-## 七、未纳入范围
+## 八、未纳入范围
 
-以下能力不在阶段一/阶段二当前交付内：
+以下能力不在阶段一/阶段二/W6 当前交付内：
 
-- 登录、鉴权、用户信息、多用户隔离；
-- 会话历史与消息持久化；
-- 私有 vLLM 切换；
-- 独立 OpenAPI/springdoc 文档。
-- Workflow 运行时状态落库、多实例共享和 Dify 恢复流回读。
+- RBAC、多角色权限、用户注册与密码找回；
+- 会话式聊天历史的持久化（W6 仅持久化公文 Workflow 运行记录）；
+- 私有 vLLM 切换与私有 Embedding/Rerank；
+- 独立 OpenAPI/springdoc 文档；
+- Workflow 运行状态的多实例共享与 Dify 恢复流回读。
 
-## 八、变更记录
+## 九、变更记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
@@ -784,3 +909,4 @@ RUNNING
 | v1.2 | 2026-11-12 | 增加输出截断错误、SSE 反缓冲响应头和抽取温度配置说明 |
 | v2.0 | 2026-11-26 | 补充知识库、RAG SSE、格式/术语检查和 Workflow 状态机/确认/导出契约；扩展 5002–5006；明确以 Markdown/SSE 示例为契约，不引入 springdoc |
 | v2.1 | 2026-11-26 | Workflow 视图新增 `citations`；Markdown/DOCX 导出新增引用列表与确认记录，明确空引用说明 |
+| v3.0 | 2026-12-09 | 新增 W6 登录、鉴权、任务历史列表/详情接口；补充 4001/4002/5007；说明业务接口统一要求 Bearer Token |

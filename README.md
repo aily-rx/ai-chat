@@ -2,6 +2,8 @@
 
 「全栈与 Agent 方向实习生 8 周培养计划」实践项目主仓库：Vue3 + Spring Boot + DeepSeek API。阶段一已交付流式对话与公文结构化抽取；阶段二已完成知识库上传、A/B 双库、后端 RAG 流式问答、前端引用交互、15 题 A/B 评测，以及带格式/术语校验、工具兜底与人工确认导出的 Dify Workflow；S9 已完成文档、DSL、数据清单与四批回归收口，W4 最终评测与汇报材料已生成，S10 干净环境彩排在临时快照通过；`main` 与 annotated tag `stage2-v1.0` 已推送 `origin`，GitHub Release 尚未创建，已知边界见 `docs/stage2-known-boundaries.md`。
 
+W6 工程化增量（2026-12-09）：已增加 JWT 登录与 `/api/**` 鉴权、MySQL `users` / `workflow_task` 表、Workflow 运行结果持久化、`GET /api/tasks` 历史列表与详情、前端登录页 / 登出 / 历史记录页；全链路与异常 traceId 验证证据见 `doc/evidence-w6/`。阶段三汇报单、8 分钟演示脚本与学习笔记已生成（`docs/report-stage3.md`、`docs/demo-script-stage3.md`、`docs/learning-notes-stage3.md`）。私有 vLLM / 私有 Embedding 尚未切换，第 3 次硬检如实标注 Fail。
+
 > 2026-11-19：仓库由 `ai-chat-stage1` 更名为 `ai-chat`；阶段一 tag 内容保留为历史快照，GitHub 旧链接自动重定向。
 
 | 项目 | 内容 |
@@ -9,6 +11,7 @@
 | GitHub | https://github.com/aily-rx/ai-chat |
 | 阶段一交付 tag | `stage1-v1.4`（包含协作人 PR #4 交叉评审记录；`stage1-v1.3`、`stage1-v1.2`、`stage1-v1.1`、初始里程碑 `stage1-v1` 保留） |
 | 阶段二交付 tag | `stage2-v1.0`（2026-11-26 annotated tag，已推送 `origin`；包含 FR-10/FR-13、W4/S10 材料和已知边界；GitHub Release 未创建；需求见根目录 `docs/07-阶段二需求文档.md`） |
+| W6 工程化增量 | JWT 登录、MySQL 任务持久化、历史列表/详情、前端登录闸门；证据见 `doc/evidence-w6/`；私有模型项未完成并如实记录 |
 | 主链路 | 阶段一：Vue3（5173）→ Spring Boot（8080）→ DeepSeek API；阶段二 RAG：Vue3 → Spring Boot → Dify Chatflow（A/B 应用）→ Dify 知识库；S7/S8 Workflow：前端 → Spring Boot → Dify Workflow → 后端格式/术语工具 → human_input 人工确认 → Markdown/DOCX 导出 |
 | 交付状态 | 阶段一 S0–S8 已完成；阶段二 S0–S9 已完成（S7 双路径/工具兜底、S8 暂停确认/导出、S9 文档/DSL/数据清单/四批回归均通过）；S10 前已补齐 FR-10 驳回回退（最多重试 1 次）与 FR-13 导出引用列表；W4 最终评测（A/B 均 10/10 命中、5/5 拒答、10/10 引用完整）与汇报材料已完成；S10 临时快照彩排通过（104/104、前端构建、RAG 15 题、Workflow 17/17）；`main` 与 `stage2-v1.0` 已推送 `origin`；tag 无覆盖完整复跑与 GitHub Release 仍待后续 |
 
@@ -60,6 +63,12 @@ DeepSeek API
 - 导出：`GET /api/workflow/{runId}/export?format=md|docx`；Markdown P0，DOCX 使用 Apache POI；仅 `SUCCEEDED` 可导出，未确认、已驳回、失败或记录不存在返回 `5006`；导出包含正文、格式/术语校验摘要、引用列表与确认记录；
 - 前端“公文工作流”页：发起/停止、节点进度、格式/用语工具结果、待确认草稿编辑、通过/修改/驳回、状态历史与下载按钮；
 - Dify 发布版本 `s8-v1.0`，新增人工确认节点；DSL 见 `dify/dsl/official-doc-workflow-s8.yml`。
+
+W6 工程化增量（登录 / 持久化 / 历史）：
+
+- 登录与鉴权：`POST /api/auth/login` 签发 JWT；`HandlerInterceptor` 保护 `/api/**`，登录失败返回 `4001`，未带 / 过期令牌返回 `4002`；
+- 历史查询：`GET /api/tasks` 分页返回当前用户任务，`GET /api/tasks/{runId}` 返回草稿、节点、工具结果、确认记录与 traceId；按 `user_id` 隔离，查不到返回 `5007`；
+- Workflow 创建、确认、重试、失败、过期均同步写入 `workflow_task`；重启后端后历史仍可查，运行态仍在内存。
 
 > 运行状态当前保存在后端内存，重启后清空；演示中途不要重启后端。确认提交成功后 Dify 异步恢复运行，后端不再消费恢复流。
 
@@ -179,6 +188,16 @@ LLM_TIMEOUT_SECONDS=60
 # 结构化抽取温度；0.0 降低随机性，提高 JSON 稳定性
 LLM_EXTRACT_TEMPERATURE=0.0
 
+# MySQL：W6 登录用户与 Workflow 历史记录
+DB_URL=jdbc:mysql://localhost:3306/ai_chat?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+DB_USERNAME=ai_chat_app
+DB_PASSWORD=
+
+# JWT：至少 32 字节；真实值只放在本地 .env
+JWT_SECRET=
+JWT_TTL_MINUTES=480
+AUTH_ENABLED=true
+
 # Dify Service API（数据集范围；知识库上传/列表）
 DIFY_BASE_URL=http://localhost/v1
 DIFY_DATASET_API_KEY=
@@ -212,6 +231,12 @@ DIFY_WORKFLOW_TIMEOUT_SECONDS=120
 | `LLM_MODEL` | 否 | `deepseek-chat` | 模型名称 |
 | `LLM_TIMEOUT_SECONDS` | 否 | `60` | 模型调用超时时间 |
 | `LLM_EXTRACT_TEMPERATURE` | 否 | `0.0` | 结构化抽取的模型温度，降低随机性 |
+| `DB_URL` | 是 | 本机 `ai_chat` 库 | MySQL JDBC URL；建库脚本见 `scripts/db/w6_schema.sql` |
+| `DB_USERNAME` | 是 | `ai_chat_app` | 应用数据库账号；只授予 `ai_chat.*` 的增删改查 |
+| `DB_PASSWORD` | 是 | 无 | 应用数据库口令；只写入本地 `.env` |
+| `JWT_SECRET` | 是 | 无 | JWT 签名密钥，至少 32 字节；可用 `openssl rand -hex 32` 生成 |
+| `JWT_TTL_MINUTES` | 否 | `480` | 登录令牌有效期（分钟） |
+| `AUTH_ENABLED` | 否 | `true` | 是否启用 JWT 鉴权；自动化测试单独关闭 |
 | `DIFY_BASE_URL` | 否 | `http://localhost/v1` | Dify Service API 地址 |
 | `DIFY_DATASET_API_KEY` | 知识库功能必填 | 无 | Dify 数据集 API Key；不能与 App Key 混用 |
 | `DIFY_DEFAULT_DATASET_ID` | RAG 缺省时必填 | 无 | 默认数据集，当前为 B 库 |
@@ -293,12 +318,22 @@ git pull --ff-only
 ```bash
 # 1. 准备后端配置
 cp .env.example .env
-# 编辑 .env，填入 LLM_API_KEY
+# 编辑 .env，填入 LLM_API_KEY、DB_PASSWORD、JWT_SECRET
 
-# 2. 运行测试（可选，首次会下载 Maven 依赖）
+# 2. 首次初始化 MySQL（已有 ai_chat 库可跳过）
+# 2.1 建表（mysql 不在 PATH 时使用完整路径，例如 Windows 的 D:\MySQL\...\bin\mysql.exe）
+mysql -u root -p < scripts/db/w6_schema.sql
+# 2.2 创建应用账号（把 <strong-password> 换成本机随机口令，并写入 .env 的 DB_PASSWORD）
+mysql -u root -p -e "CREATE USER IF NOT EXISTS 'ai_chat_app'@'localhost' IDENTIFIED BY '<strong-password>'; GRANT SELECT, INSERT, UPDATE, DELETE ON ai_chat.* TO 'ai_chat_app'@'localhost'; FLUSH PRIVILEGES;"
+# 2.3 生成管理员 BCrypt 哈希（需要 `pip install bcrypt`，口令不写入仓库）
+python -c "import bcrypt; print(bcrypt.hashpw(b'<admin-password>', bcrypt.gensalt(rounds=10)).decode())"
+# 2.4 用上一步输出的哈希插入管理员
+mysql -u root -p ai_chat -e "INSERT INTO users (username, password_hash, display_name, role, enabled) VALUES ('admin', '<bcrypt-hash>', '管理员', 'ADMIN', 1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash), role='ADMIN', enabled=1;"
+
+# 3. 运行测试（可选，首次会下载 Maven 依赖）
 mvn -f backend/pom.xml test
 
-# 3. 启动后端
+# 4. 启动后端
 mvn -f backend/pom.xml spring-boot:run
 ```
 
@@ -327,7 +362,7 @@ cp .env.example .env
 npm run dev
 ```
 
-浏览器打开 **http://localhost:5173**。默认 `VITE_USE_MOCK=false`，页面通过 Vite 代理连接 `http://localhost:8080/api` 的真实后端。
+浏览器打开 **http://localhost:5173**。默认 `VITE_USE_MOCK=false`，页面通过 Vite 代理连接 `http://localhost:8080/api` 的真实后端。W6 起首次进入显示登录页，使用第 6.2 节初始化的 `admin` 账号登录；登录后顶部显示当前用户与“退出”，点击“历史记录”可查看当前用户持久化的 Workflow 任务。令牌默认 8 小时有效，失效后自动回到登录页。
 
 如需在无后端时演示流式对话、停止生成、正式/简洁切换和结构化抽取（含失败样例），将 `frontend/.env` 改为：
 
@@ -578,6 +613,8 @@ git log --all -p | grep -E 'sk-[A-Za-z0-9]{20,}' | head
 - MySQL、会话表、消息表、历史会话；
 - 私有 vLLM、整体一键部署、移动端适配。
 
+> W6 已补最小登录鉴权与 Workflow 任务历史持久化；会话式聊天历史、用户注册、RBAC 与多用户隔离仍不在当前范围。
+
 阶段二 S6 已完成（2026-11-25）：A/B 各 10/10 命中、5/5 正确拒答、非拒答引用完整 10/10；引用摘录上限由 200 调整为 500，使引用卡片能够核验答案事实。默认库建议继续使用 B；A/B badcase 与限制见 `docs/stage2-eval-report.md`。
 
 阶段二 S7 已完成（2026-11-25）：格式/术语检查接口、Dify Workflow、后端 SSE 代理与工具失败兜底均已通过真实链路验收；发布版本 `s7-v1.0-final`，DSL 见 `dify/dsl/official-doc-workflow-s7.yml`。
@@ -592,13 +629,15 @@ git log --all -p | grep -E 'sk-[A-Za-z0-9]{20,}' | head
 
 阶段二 W4 最终评测与材料（2026-11-26）：经真实 RAG 链路顺序执行 15 题 × A/B，A/B 均 10/10 命中、5/5 正确拒答、非拒答引用完整 10/10、SSE 协议完整 15/15，HTTP 200 30/30、错误 0；平均首字/总耗时 A 2093/2356 ms、B 1618/1896 ms。证据见未跟踪目录 `logs/regression/20261126-w4/live-eval/`，记录并入 `docs/stage2-eval-report.md` 第 7 节。W4 材料已生成：`docs/report-stage2.md`、`docs/learning-notes-stage2.md`、`docs/demo-script-stage2.md`，提交版汇总在 `doc/`；UI 主链路（RAG 引用、Workflow 修改通过、实际下载、两次驳回）已用 headless Chrome 彩排通过；阶段二 PR/评审偏差如实记录在 `docs/pr-log.md`。
 
+W6 工程化增量（2026-12-09）：新增 JWT 登录与 `/api/**` 鉴权、MySQL `users` / `workflow_task` 表、Workflow 结果持久化、`GET /api/tasks` 历史列表/详情、前端登录页与历史记录页；异常场景通过错误工作流 Key 触发上游 401，SSE 返回 `code=5004` + traceId，后端日志可用同一 traceId 定位。验证结果：后端 104/104 测试通过，前端生产构建通过，headless Chrome 实测登录 → 历史列表 → 详情，证据见 `doc/evidence-w6/2026-12-09-auth-persistence.md`。模型私有化未完成，汇报中如实标注。
+
 阶段二截至当前尚未完成：
 
 - 阶段二同伴评审/PR（已推送 `main` 与 tag，但尚未创建 PR，已记录偏差）；`stage2-v1.0` 已推送 `origin`，但 tag 无覆盖克隆彩排、GitHub Release、≤3 分钟 Workflow 录屏与架构图仍待完成。已知边界见 `docs/stage2-known-boundaries.md`。
 
 已知限制：
 
-- Workflow 运行状态仅保存在后端内存，重启即清空，不支持多实例共享；
+- Workflow 的**运行中状态**仍保存在后端内存，重启后无法继续确认/导出，也不支持多实例共享；W6 已将运行结果持久化到 MySQL，可通过 `/api/tasks` 在重启后查询历史详情（读取 `result_json`），但 `GET /api/workflow/{runId}`、确认与导出接口仍依赖进程内状态；
 - 通过/修改提交成功后，后端立即返回 `SUCCEEDED`，Dify 恢复流由 Dify 自行完成，后端不再回读最终节点；
 - 驳回后的回退不是 Dify 节点级回滚：后端重新调用同一 Workflow 并清空 `draft`（S8 中非空 `draft` 会跳过生成），上一版草稿和驳回意见写入 `task`，因此会重新执行检索与生成；DSL 中的 `human_confirm` 三个分支仍直接连到 `end`；
 - 确认过期依赖 Dify `human_input` 节点的 `expiration_time`，当前配置为 1 天；后端会在查询/确认时惰性标记过期。
@@ -632,7 +671,12 @@ feat(chat): 增加 SSE 流式对话接口
 
 ## 十二、文档索引
 
-- [阶段二仓库 tag 文档（stage2-v1.0）](doc/README.md)
+- [阶段二/阶段三/W6 交付材料索引](doc/仓库tag.md)
+- [W6 验证证据（登录/持久化/异常/UI）](doc/evidence-w6/2026-12-09-auth-persistence.md)
+- [W6 数据库建表脚本](scripts/db/w6_schema.sql)
+- [阶段三汇报单（含私有化项 Fail 说明）](docs/report-stage3.md)
+- [阶段三 8 分钟演示脚本](docs/demo-script-stage3.md)
+- [阶段三学习笔记](docs/learning-notes-stage3.md)
 - [接口文档（阶段一 + 阶段二）](docs/api.md)
 - [前端原型设计](docs/frontend-prototype.md)
 - [联调与性能测试记录](docs/streaming-test.md)
