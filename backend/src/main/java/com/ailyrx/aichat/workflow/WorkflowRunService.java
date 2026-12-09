@@ -1,6 +1,7 @@
 package com.ailyrx.aichat.workflow;
 
 import com.ailyrx.aichat.dify.DifyException;
+import com.ailyrx.aichat.task.WorkflowTaskPort;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -26,26 +27,35 @@ public class WorkflowRunService {
     private final WorkflowRunStore runStore;
     private final DifyWorkflowClient difyWorkflowClient;
     private final WorkflowRetryExecutor retryExecutor;
+    private final WorkflowTaskPort taskPort;
 
     public WorkflowRunService(
             WorkflowRunStore runStore,
             DifyWorkflowClient difyWorkflowClient,
-            WorkflowRetryExecutor retryExecutor) {
+            WorkflowRetryExecutor retryExecutor,
+            WorkflowTaskPort taskPort) {
         this.runStore = runStore;
         this.difyWorkflowClient = difyWorkflowClient;
         this.retryExecutor = retryExecutor;
+        this.taskPort = taskPort;
     }
 
-    public synchronized WorkflowRunView view(String runId) {
+    public synchronized WorkflowRunView view(String runId, Long userId) {
         WorkflowRunState state = requireRun(runId);
-        expireIfNeeded(state);
+        assertOwnership(state, userId);
+        if (expireIfNeeded(state)) {
+            persistUpdate(state);
+        }
         return state.toView();
     }
 
     public synchronized WorkflowRunView confirm(
-            String runId, String action, String content, String traceId) {
+            String runId, String action, String content, String traceId, Long userId) {
         WorkflowRunState state = requireRun(runId);
-        expireIfNeeded(state);
+        assertOwnership(state, userId);
+        if (expireIfNeeded(state)) {
+            persistUpdate(state);
+        }
 
         String normalizedAction = action == null ? "" : action.strip().toLowerCase(Locale.ROOT);
         if (!ACTIONS.contains(normalizedAction)) {
@@ -100,6 +110,7 @@ public class WorkflowRunService {
             }
             log.info("workflow rejected, retry scheduled runId={} traceId={} retryCount={}",
                     runId, traceId, state.getRetryCount());
+            persistUpdate(state);
             return state.toView();
         }
 
@@ -107,6 +118,7 @@ public class WorkflowRunService {
                 ? WorkflowRunStatus.REJECTED
                 : WorkflowRunStatus.SUCCEEDED;
         state.confirm(newStatus, confirmation, normalizedAction);
+        persistUpdate(state);
         log.info("workflow confirmed runId={} traceId={} action={}",
                 runId, traceId, normalizedAction);
         return state.toView();
@@ -190,6 +202,7 @@ public class WorkflowRunService {
                         result.humanInput().formToken(),
                         result.humanInput().expiresAt(),
                         traceId);
+                persistUpdate(state);
                 log.info("workflow retry waiting confirm runId={} traceId={} retryCount={} nodes={}",
                         runId, traceId, state.getRetryCount(), collector.nodes().size());
             }
@@ -207,14 +220,18 @@ public class WorkflowRunService {
         runStore.find(runId).ifPresent(state -> {
             if (state.getStatus() == WorkflowRunStatus.RETRYING) {
                 state.failRetry("5004", message, traceId);
+                persistUpdate(state);
             }
         });
     }
 
-    public synchronized WorkflowRunState requireExportable(String runId) {
+    public synchronized WorkflowRunState requireExportable(String runId, Long userId) {
         WorkflowRunState state = runStore.find(runId)
                 .orElseThrow(() -> WorkflowRunException.exportFailed("运行记录不存在或已失效"));
-        expireIfNeeded(state);
+        assertOwnership(state, userId);
+        if (expireIfNeeded(state)) {
+            persistUpdate(state);
+        }
         if (state.getStatus() != WorkflowRunStatus.SUCCEEDED) {
             throw WorkflowRunException.exportFailed("未确认或当前状态不可导出");
         }
@@ -226,14 +243,33 @@ public class WorkflowRunService {
                 .orElseThrow(() -> WorkflowRunException.invalidConfirm("运行记录不存在或已失效"));
     }
 
-    private void expireIfNeeded(WorkflowRunState state) {
+    private void assertOwnership(WorkflowRunState state, Long userId) {
+        if (userId != null
+                && state.getOwnerId() != null
+                && !state.getOwnerId().equals(userId)) {
+            throw WorkflowRunException.invalidConfirm("运行记录不存在或已失效");
+        }
+    }
+
+    private void persistUpdate(WorkflowRunState state) {
+        try {
+            taskPort.update(state);
+        } catch (RuntimeException exception) {
+            log.error("workflow task update failed runId={} traceId={}",
+                    state.getRunId(), state.getTraceId(), exception);
+        }
+    }
+
+    private boolean expireIfNeeded(WorkflowRunState state) {
         if (state.getStatus() != WorkflowRunStatus.WAITING_CONFIRM || state.getExpiresAt() == null) {
-            return;
+            return false;
         }
         if (state.getExpiresAt().isBefore(Instant.now())) {
             state.fail("5005", "确认已过期，请重新发起任务", "expire", state.getTraceId());
             log.info("workflow confirmation expired runId={} traceId={}",
                     state.getRunId(), state.getTraceId());
+            return true;
         }
+        return false;
     }
 }

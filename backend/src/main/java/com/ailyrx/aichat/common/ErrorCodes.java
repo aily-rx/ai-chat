@@ -14,6 +14,7 @@ public final class ErrorCodes {
     public static final int WORKFLOW_FAILED = 5004;
     public static final int CONFIRM_INVALID = 5005;
     public static final int EXPORT_FAILED = 5006;
+    public static final int TASK_NOT_FOUND = 5007;
 
     private ErrorCodes() {
     }

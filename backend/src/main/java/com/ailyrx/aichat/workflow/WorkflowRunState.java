@@ -15,6 +15,7 @@ public class WorkflowRunState {
 
     private final String runId;
     private final String traceId;
+    private Long ownerId;
     private final WorkflowDocumentMeta document;
     private final Map<String, String> inputs;
     private final Instant createdAt;
@@ -91,6 +92,14 @@ public class WorkflowRunState {
 
     public String getTraceId() {
         return traceId;
+    }
+
+    public Long getOwnerId() {
+        return ownerId;
+    }
+
+    public void setOwnerId(Long ownerId) {
+        this.ownerId = ownerId;
     }
 
     public WorkflowDocumentMeta getDocument() {
