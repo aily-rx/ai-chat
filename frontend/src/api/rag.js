@@ -1,4 +1,5 @@
 import { API_BASE, USE_MOCK } from './config'
+import { authHeaders, notifyIfUnauthorized } from './auth'
 import { parseSseBlock } from '../utils/sse'
 
 async function readErrorPayload(response) {
@@ -20,11 +21,11 @@ export async function streamRagChat({ question, datasetId, signal, onEvent }) {
   try {
     response = await fetch(`${API_BASE}/rag/chat/stream`, {
       method: 'POST',
-      headers: {
+      headers: authHeaders({
         'Content-Type': 'application/json',
         // 参数校验失败时后端返回 JSON，同时接受 SSE 与 JSON 才能正确读取错误体。
         Accept: 'text/event-stream, application/json',
-      },
+      }),
       body: JSON.stringify({ question, datasetId }),
       signal,
     })
@@ -40,6 +41,7 @@ export async function streamRagChat({ question, datasetId, signal, onEvent }) {
   }
 
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     const payload = await readErrorPayload(response)
     const error = new Error(payload?.message || `请求失败（HTTP ${response.status}）`)
     error.code = payload?.code ?? response.status

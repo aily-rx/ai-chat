@@ -1,4 +1,5 @@
 import { API_BASE, USE_MOCK } from './config'
+import { authHeaders, notifyIfUnauthorized } from './auth'
 
 function ensureRealMode() {
   if (!USE_MOCK) {
@@ -25,6 +26,7 @@ async function request(path, options, fallback) {
     response = await fetch(`${API_BASE}${path}`, {
       cache: 'no-store',
       ...options,
+      headers: authHeaders(options?.headers || {}),
     })
   } catch (caught) {
     if (caught?.name === 'AbortError') {
@@ -45,6 +47,7 @@ async function request(path, options, fallback) {
   }
 
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     throw createApiError(payload, response, fallback)
   }
 

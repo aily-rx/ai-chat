@@ -20,6 +20,7 @@ const {
   confirmation,
   history,
   error,
+  errorTraceId,
   isStreaming,
   isBusy,
   canConfirm,
@@ -206,7 +207,10 @@ function formatTime(value) {
           <span v-if="traceId" class="mono workflow-meta">traceId: {{ traceId }}</span>
         </div>
 
-        <p v-if="error" class="workflow-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="workflow-error" role="alert">
+          <span>{{ error }}</span>
+          <span v-if="errorTraceId" class="mono workflow-error__trace">traceId：{{ errorTraceId }}</span>
+        </p>
 
         <p v-if="status === 'RETRYING'" class="workflow-retry-notice" role="status">
           已驳回，正在按驳回意见重新生成（最多重试 1 次）…

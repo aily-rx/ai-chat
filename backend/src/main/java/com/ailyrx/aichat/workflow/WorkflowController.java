@@ -1,5 +1,6 @@
 package com.ailyrx.aichat.workflow;
 
+import com.ailyrx.aichat.auth.JwtAuthInterceptor;
 import com.ailyrx.aichat.common.ApiResponse;
 import com.ailyrx.aichat.config.TraceIdFilter;
 import jakarta.servlet.http.HttpServletResponse;
@@ -48,6 +49,7 @@ public class WorkflowController {
     public SseEmitter stream(
             @Valid @RequestBody WorkflowRunRequest request,
             @RequestAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) String traceId,
+            @RequestAttribute(value = JwtAuthInterceptor.ATTR_USER_ID, required = false) Long userId,
             HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-cache, no-transform");
         response.setHeader("X-Accel-Buffering", "no");
@@ -66,6 +68,7 @@ public class WorkflowController {
                 request.input(),
                 request.draft(),
                 traceId,
+                userId,
                 emitter,
                 closed));
 
@@ -75,17 +78,20 @@ public class WorkflowController {
     @GetMapping("/{runId}")
     public ApiResponse<WorkflowRunView> get(
             @PathVariable String runId,
-            @RequestAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) String traceId) {
-        return ApiResponse.ok(workflowRunService.view(runId), traceId);
+            @RequestAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) String traceId,
+            @RequestAttribute(value = JwtAuthInterceptor.ATTR_USER_ID, required = false) Long userId) {
+        return ApiResponse.ok(workflowRunService.view(runId, userId), traceId);
     }
 
     @PostMapping("/{runId}/confirm")
     public ApiResponse<WorkflowRunView> confirm(
             @PathVariable String runId,
             @Valid @RequestBody WorkflowConfirmRequest request,
-            @RequestAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) String traceId) {
+            @RequestAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) String traceId,
+            @RequestAttribute(value = JwtAuthInterceptor.ATTR_USER_ID, required = false) Long userId) {
         return ApiResponse.ok(
-                workflowRunService.confirm(runId, request.action(), request.content(), traceId),
+                workflowRunService.confirm(
+                        runId, request.action(), request.content(), traceId, userId),
                 traceId);
     }
 
@@ -93,8 +99,9 @@ public class WorkflowController {
     public ResponseEntity<byte[]> export(
             @PathVariable String runId,
             @RequestParam(defaultValue = "md") String format,
-            @RequestAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) String traceId) {
-        WorkflowRunState state = workflowRunService.requireExportable(runId);
+            @RequestAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) String traceId,
+            @RequestAttribute(value = JwtAuthInterceptor.ATTR_USER_ID, required = false) Long userId) {
+        WorkflowRunState state = workflowRunService.requireExportable(runId, userId);
         ExportFile file = workflowExportService.export(state, format);
         String disposition = ContentDisposition.attachment()
                 .filename(file.filename(), StandardCharsets.UTF_8)

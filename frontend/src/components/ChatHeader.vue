@@ -10,9 +10,15 @@ const props = defineProps({
     type: String,
     default: 'checking',
   },
+  user: {
+    type: Object,
+    default: null,
+  },
 })
 
-defineEmits(['update:activeTab', 'refresh'])
+defineEmits(['update:activeTab', 'refresh', 'logout'])
+
+const userName = computed(() => props.user?.displayName || props.user?.username || '')
 
 const statusLabel = computed(() => {
   const labels = {
@@ -77,16 +83,54 @@ const statusLabel = computed(() => {
       >
         公文工作流
       </button>
+      <button
+        type="button"
+        :class="['tab-button', { active: activeTab === 'history' }]"
+        :aria-pressed="activeTab === 'history'"
+        @click="$emit('update:activeTab', 'history')"
+      >
+        历史记录
+      </button>
     </nav>
 
-    <button
-      type="button"
-      class="status-button"
-      :title="`当前状态：${statusLabel}，点击刷新`"
-      @click="$emit('refresh')"
-    >
-      <span :class="['status-dot', `status-dot--${status}`]"></span>
-      <span>{{ statusLabel }}</span>
-    </button>
+    <div class="header-actions">
+      <div v-if="user" class="header-user">
+        <span class="header-user__name">{{ userName }}</span>
+        <button type="button" class="link-button" @click="$emit('logout')">退出</button>
+      </div>
+      <button
+        type="button"
+        class="status-button"
+        :title="`当前状态：${statusLabel}，点击刷新`"
+        @click="$emit('refresh')"
+      >
+        <span :class="['status-dot', `status-dot--${status}`]"></span>
+        <span>{{ statusLabel }}</span>
+      </button>
+    </div>
   </header>
 </template>
+
+<style scoped>
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.header-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.header-user__name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

@@ -1,5 +1,6 @@
 package com.ailyrx.aichat.common;
 
+import com.ailyrx.aichat.auth.AuthException;
 import com.ailyrx.aichat.config.TraceIdFilter;
 import com.ailyrx.aichat.dify.DifyException;
 import com.ailyrx.aichat.rag.RagValidationException;
@@ -48,6 +49,17 @@ public class GlobalExceptionHandler {
         log.warn("rag request rejected traceId={} reason={}", traceId, exception.getMessage());
         return ResponseEntity.badRequest()
                 .body(ApiResponse.error(ErrorCodes.INVALID_PARAMETER, exception.getMessage(), traceId));
+    }
+
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuth(
+            AuthException exception,
+            HttpServletRequest request) {
+        String traceId = resolveTraceId(request);
+        log.warn("auth rejected traceId={} code={} message={}",
+                traceId, exception.getCode(), exception.getMessage());
+        return ResponseEntity.status(exception.getStatus())
+                .body(ApiResponse.error(exception.getCode(), exception.getMessage(), traceId));
     }
 
     @ExceptionHandler(DifyException.class)

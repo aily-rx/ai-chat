@@ -25,4 +25,8 @@ public class WorkflowRunException extends RuntimeException {
     public static WorkflowRunException exportFailed(String message) {
         return new WorkflowRunException(ErrorCodes.EXPORT_FAILED, message);
     }
+
+    public static WorkflowRunException taskNotFound() {
+        return new WorkflowRunException(ErrorCodes.TASK_NOT_FOUND, "任务记录不存在");
+    }
 }

@@ -1,4 +1,5 @@
 import { API_BASE, USE_MOCK } from './config'
+import { authHeaders, notifyIfUnauthorized } from './auth'
 import { parseSseBlock } from '../utils/sse'
 import { mockStreamChat } from '../mock/mockChat'
 
@@ -9,12 +10,13 @@ export async function streamChat({ message, style, signal, onEvent }) {
 
   const response = await fetch(`${API_BASE}/chat/stream`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ message, style }),
     signal,
   })
 
   if (!response.ok) {
+    notifyIfUnauthorized(response)
     let payload = null
     try {
       payload = await response.json()

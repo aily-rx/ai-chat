@@ -1,0 +1,2 @@
+2026-12-09 09:50:31.368  WARN [eecf3ea2] [  chat-stream-1] c.a.aichat.workflow.DifyWorkflowClient   : dify workflow http error traceId=eecf3ea2 upstreamStatus=401
+2026-12-09 09:50:31.369  WARN [eecf3ea2] [  chat-stream-1] c.a.aichat.workflow.WorkflowService      : workflow failed traceId=eecf3ea2 upstreamStatus=401 message=工作流服务暂不可用，请稍后重试

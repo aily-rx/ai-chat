@@ -3,6 +3,7 @@ package com.ailyrx.aichat.workflow;
 import com.ailyrx.aichat.common.ErrorCodes;
 import com.ailyrx.aichat.dify.DifyException;
 import com.ailyrx.aichat.rag.CitationItem;
+import com.ailyrx.aichat.task.WorkflowTaskPort;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -27,16 +28,22 @@ public class WorkflowService {
 
     private final DifyWorkflowClient difyWorkflowClient;
     private final WorkflowRunStore runStore;
+    private final WorkflowTaskPort taskPort;
 
-    public WorkflowService(DifyWorkflowClient difyWorkflowClient, WorkflowRunStore runStore) {
+    public WorkflowService(
+            DifyWorkflowClient difyWorkflowClient,
+            WorkflowRunStore runStore,
+            WorkflowTaskPort taskPort) {
         this.difyWorkflowClient = difyWorkflowClient;
         this.runStore = runStore;
+        this.taskPort = taskPort;
     }
 
     public void stream(
             String input,
             String draft,
             String traceId,
+            Long userId,
             SseEmitter emitter,
             AtomicBoolean closed) {
         AtomicBoolean contentSent = new AtomicBoolean(false);
@@ -95,7 +102,9 @@ public class WorkflowService {
                         humanInput.expiresAt(),
                         inputs,
                         0);
+                state.setOwnerId(userId);
                 runStore.save(state);
+                persistNew(state);
 
                 if (!closed.get()) {
                     Map<String, Object> done = new LinkedHashMap<>();
@@ -123,7 +132,9 @@ public class WorkflowService {
                     null,
                     inputs,
                     0);
+            state.setOwnerId(userId);
             runStore.save(state);
+            persistNew(state);
 
             if (!closed.get()) {
                 Map<String, Object> done = new LinkedHashMap<>();
@@ -217,6 +228,15 @@ public class WorkflowService {
             }
         }
         return null;
+    }
+
+    private void persistNew(WorkflowRunState state) {
+        try {
+            taskPort.saveNew(state);
+        } catch (RuntimeException exception) {
+            log.error("workflow task persist failed runId={} traceId={}",
+                    state.getRunId(), state.getTraceId(), exception);
+        }
     }
 
     private void send(SseEmitter emitter, AtomicBoolean closed, String event, Object data) {
