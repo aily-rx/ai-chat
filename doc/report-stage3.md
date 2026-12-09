@@ -34,7 +34,7 @@
 
 1. **W5 登录鉴权**：新增 `users` 用户模型、BCrypt 口令校验、JWT 签发与解析（启动时校验密钥 ≥32 字节）、`HandlerInterceptor` 统一保护 `/api/**`；登录失败与未授权分别返回 `4001` / `4002`。
 2. **W5 MySQL 持久化**：新增 `users`、`workflow_task` 表与应用账号；MyBatis-Plus 实体 / Mapper / Service；Workflow 运行创建、确认、重试、失败、过期均同步落库；`run_id` 唯一键 + 写入幂等处理；建表脚本 `scripts/db/w6_schema.sql`。
-3. **W5 历史查询**：`GET /api/tasks` 分页列表与 `GET /api/tasks/{runId}` 详情，按用户隔离，查不到返回 `5007`；历史详情读取 `result_json` 还原草稿、节点、工具结果与确认记录，重启后端仍可查。
+3. **W5 历史查询**：`GET /api/tasks` 分页列表与 `GET /api/tasks/{runId}` 详情，按用户隔离，查不到返回 `5007`；历史详情读取 `result_json` 还原草稿、节点、工具结果与确认记录；数据库与接口查询已验证，重启后的历史复验安排在 12/10，未验证前不写成已通过。
 4. **W6 前端工程化**：登录页与登录闸门、localStorage 会话、统一注入 `Authorization` 请求头、401 自动回到登录页、历史列表 / 分页 / 详情弹层、Workflow 异常提示展示 traceId。
 5. **W6 全链路与异常**：真实 Dify Workflow 跑通 19 个 node 事件、人工确认与落库；错误工作流 Key 制造上游 401，SSE `5004` + 日志 traceId 可定位；README、接口文档、环境变量样例、W6 证据同步更新。
 6. **未完成边界**：vLLM / 私有 Embedding / Rerank、LangGraph 未开始；应用仍依赖外部模型 API；同伴交叉 Review、Swagger、模板管理未完成。以上不写成已通过。
